@@ -125,7 +125,11 @@ else
     # rocprofv3-avail's `-d` does not scope `info --pc-sampling` to a single agent: it always lists every
     # PC-sampling-capable agent. The awk parser below therefore filters the listing to the resolved GPU's block
     # itself, so a config is never picked up from a different agent.
-    PC_SAMPLING_INFO="$($EXAMPLE_QUERY info --pc-sampling)"
+    #
+    # `|| true` guards this query specifically: an unsupported device reports via empty output (exit 0), but an
+    # unexpected failure of the query tool itself should degrade to the same "not supported" skip path below
+    # rather than aborting the whole script under `set -e`.
+    PC_SAMPLING_INFO="$($EXAMPLE_QUERY info --pc-sampling || true)"
     PC_SAMPLING_CONFIG="$(awk -v target="$HIP_DEVICE0_GPU" '
         # Reset on every GPU boundary, and only keep fields while inside the matching GPU block, so a config is
         # never built out of fields left over from, or belonging to, a different agent'"'"'s section.
