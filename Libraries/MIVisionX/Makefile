@@ -20,12 +20,16 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-EXAMPLES := \
-	canny
+EXAMPLES :=
 
 SKIP_FROM_TEST :=
 # Disable this test until Jira ticket ROCM-1771 is resolved
 # mv_objdetect
+
+# MIVisionX will stop being shipped with OpenCV support in future releases
+# examples using MIVisionX's OpenCV extension will need MIVisionX built with OpenCV support
+# see https://github.com/ROCm/MIVisionX/pull/1575
+# canny
 # opencv_orb
 
 all: $(EXAMPLES)
