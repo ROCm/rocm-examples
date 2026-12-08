@@ -47,6 +47,11 @@ if(ROCM_EXAMPLES_HIP_PLATFORM STREQUAL "nvidia")
     list(APPEND include_dirs "${ROCM_PATH}/include")
 endif()
 
+detect_system_platform()
+if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
+    add_definitions(-D_CRT_SECURE_NO_WARNINGS) # suppress CRT deprecation warnings on Windows
+endif()
+
 target_include_directories(${example_name} PRIVATE ${include_dirs})
 set_source_files_properties(main.hip flowHIP.hip PROPERTIES LANGUAGE ${ROCM_EXAMPLES_GPU_LANGUAGE})
 
