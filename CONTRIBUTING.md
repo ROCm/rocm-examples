@@ -39,7 +39,7 @@ hat there are no conflicts between libraries (e.g. `hipcub_device_sum` and
 
 Utility-functions (printing vectors, etc) and common error-handling code, that
 is used by all examples, should be moved to the common utility-header
-[example_utils.hpp](../Common/example_utils.hpp).
+[example_utils.hpp](Common/example_utils.hpp).
 
 ## Error Handling
 
