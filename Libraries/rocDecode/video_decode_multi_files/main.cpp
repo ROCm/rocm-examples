@@ -175,9 +175,9 @@ int main(int argc, char **argv) {
 
       if (!viddec->CodecSupported(device_id, rocdec_codec_id,
                                   demuxer.GetBitDepth())) {
-        std::cerr << "Codec not supported on GPU, skipping this file!"
-                  << std::endl;
-        continue;
+        std::cerr << "Error: Codec not supported on GPU for "
+                  << file_data.in_file << "!" << std::endl;
+        return 1;
       }
 
       if (viddec && file_data.b_flush_last_frames) {
@@ -201,6 +201,9 @@ int main(int argc, char **argv) {
       std::cout << "info: decoding started, please wait!" << std::endl;
 
       int n_video_bytes = 0, n_frame_returned = 0, n_frame = 0;
+      // With -use_reconfigure the decoder is reused across files, and its
+      // flushed-frame count covers its whole lifetime.
+      const int flushed_before = viddec->GetNumOfFlushedFrames();
       uint8_t *pvideo = nullptr;
       int pkg_flags = 0;
       uint8_t *pframe = nullptr;
@@ -238,8 +241,13 @@ int main(int argc, char **argv) {
         n_frame += n_frame_returned;
       } while (n_video_bytes);
 
-      n_frame += viddec->GetNumOfFlushedFrames();
+      n_frame += viddec->GetNumOfFlushedFrames() - flushed_before;
       std::cout << "info: Total frame decoded: " << n_frame << std::endl;
+      if (n_frame == 0) {
+        std::cerr << "Error: No frames were decoded for " << file_data.in_file
+                  << "!" << std::endl;
+        return 1;
+      }
       if (!file_data.dump_output_frames) {
         std::cout << "info: avg decoding time per frame (ms): "
                   << total_dec_time / n_frame << std::endl;

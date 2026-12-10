@@ -55,8 +55,11 @@ public:
   int GetData(uint8_t *p_buf, int n_buf) {
     // We read a file for this example. You may get your data from network or
     // somewhere else
-    return static_cast<int>(
+    int n_read = static_cast<int>(
         fp_in_.read(reinterpret_cast<char *>(p_buf), n_buf).gcount());
+    // FFmpeg expects AVERROR_EOF at the end of the stream; it keeps retrying a
+    // read that returns 0.
+    return n_read > 0 ? n_read : AVERROR_EOF;
   }
   size_t GetBufferSize() { return io_buffer_size_; }
 
@@ -115,6 +118,7 @@ int main(int argc, char **argv) {
 
   int dump_output_frames = !output_file_path.empty() ? 1 : 0;
   bool b_md5_check = !md5_file_path.empty();
+  bool b_md5_check_failed = false;
   if (b_md5_check) {
     b_generate_md5 = true;
   }
@@ -151,7 +155,7 @@ int main(int argc, char **argv) {
 
     if (!viddec.CodecSupported(device_id, rocdec_codec_id,
                                demuxer.GetBitDepth())) {
-      std::cerr << "GPU doesn't support codec!" << std::endl;
+      std::cerr << "Error: GPU doesn't support codec!" << std::endl;
       return 1;
     }
 
@@ -214,6 +218,10 @@ int main(int argc, char **argv) {
     } while (n_video_bytes);
 
     std::cout << "info: Total frame decoded: " << n_frame << std::endl;
+    if (n_frame == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
+    }
     if (!dump_output_frames) {
       std::cout << "info: avg decoding time per frame (ms): "
                 << total_dec_time / n_frame << std::endl;
@@ -261,6 +269,7 @@ int main(int argc, char **argv) {
           std::cout << "MD5 digest matches the reference MD5 digest: ";
         } else {
           std::cout << "MD5 digest does not match the reference MD5 digest: ";
+          b_md5_check_failed = true;
         }
         std::cout << ref_md5_string << std::endl;
         ref_md5_file.close();
@@ -272,5 +281,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_md5_check_failed ? 1 : 0;
 }

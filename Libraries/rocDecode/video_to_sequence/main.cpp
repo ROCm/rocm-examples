@@ -288,6 +288,7 @@ int main(int argc, char **argv) {
   int disp_delay = parser.get<int>("disp_delay");
 
   bool b_extract_sei_messages = false;
+  bool b_unsupported_codec = false;
   Rect *p_crop_rect = nullptr;
   std::vector<std::string> input_file_names;
   int num_files = 0;
@@ -425,8 +426,10 @@ int main(int argc, char **argv) {
               v_dec_info[thread_idx]->dec_device_id,
               v_dec_info[thread_idx]->rocdec_codec_id,
               v_dec_info[thread_idx]->bit_depth)) {
-        std::cerr << "Codec not supported on GPU, skipping this file!"
-                  << std::endl;
+        std::cerr << "Error: Codec not supported on GPU for "
+                  << input_file_names[j] << "!" << std::endl;
+        v_dec_info[thread_idx]->decoding_complete = true;
+        b_unsupported_codec = true;
         continue;
       }
       thread_pool.execute_job(
@@ -442,6 +445,10 @@ int main(int argc, char **argv) {
       total_fps += v_fps[i] * static_cast<double>(n_threads) /
                    static_cast<double>(num_files);
       n_total += v_frame[i];
+    }
+    if (n_total == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
     }
     if (!b_dump_output_frames) {
       std::cout << "info: Total frame decoded: " << n_total << std::endl;
@@ -467,5 +474,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_unsupported_codec ? 1 : 0;
 }

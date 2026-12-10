@@ -207,7 +207,8 @@ struct decoder_info {
 void save_frame_to_file(decoder_info *p_dec_info, void *surf_mem[],
                         uint32_t *pitch) {
   uint8_t *hst_ptr = nullptr;
-  uint64_t output_image_size_luma = pitch[0] * p_dec_info->coded_height;
+  uint64_t output_image_size_luma =
+      static_cast<uint64_t>(pitch[0]) * p_dec_info->coded_height;
   uint64_t output_image_size_chroma =
       pitch[1] * ((p_dec_info->coded_height *
                    get_chroma_height_factor(p_dec_info->surf_format)));
@@ -394,6 +395,12 @@ void init() {}
 
 void create_decoder(decoder_info &dec_info) {
   RocDecoderCreateInfo create_info = {};
+  if (dec_info.dec_device_id < 0 || dec_info.dec_device_id > 255) {
+    std::cerr << "Invalid device id: " << dec_info.dec_device_id
+              << " (expected 0-255)" << std::endl;
+    std::exit(EXIT_FAILURE);
+  }
+  create_info.device_id = static_cast<uint8_t>(dec_info.dec_device_id);
   create_info.codec_type =
       dec_info.rocdec_codec_id; // user specified codec_type for raw files
   create_info.max_width = DEFAULT_WIDTH;
@@ -695,15 +702,31 @@ std::string get_last_part(const std::string &str, char delimiter) {
 
 // helper function for sort
 int extract_number(const std::string &filename) {
+  // Operate on basename only to avoid picking up digits from directory path
+  auto sep = filename.find_last_of("/\\");
+  std::string base =
+      (sep == std::string::npos) ? filename : filename.substr(sep + 1);
+  // Strip extension so digits in ".265" are not picked up.
+  // Only treat a dot as an extension separator if it is not the leading
+  // character (a leading dot marks a hidden file, not an extension).
+  auto dot = base.find_last_of('.');
+  if (dot != std::string::npos && dot != 0) {
+    base = base.substr(0, dot);
+  }
+  // Find the last contiguous digit sequence in the stem
   std::string num_str;
-  for (char c : filename) {
-    if (std::isdigit(c)) {
-      num_str += c;
+  for (auto it = base.rbegin(); it != base.rend(); ++it) {
+    if (std::isdigit(static_cast<unsigned char>(*it))) {
+      num_str += *it;
     } else if (!num_str.empty()) {
-      break; // Stop at first non-digit after a digit sequence
+      break;
     }
   }
-  return num_str.empty() ? 0 : std::stoi(num_str);
+  if (num_str.empty()) {
+    return 0;
+  }
+  std::reverse(num_str.begin(), num_str.end());
+  return std::stoi(num_str);
 }
 
 // helper function for sort
@@ -813,6 +836,10 @@ int main(int argc, char **argv) {
 #endif
   dec_info.dump_decoded_frames = dump_output_frames;
   auto input_frames = read_frames(input_file_names);
+  if (input_frames.empty()) {
+    std::cerr << "Error: No input frames were read!" << std::endl;
+    return EXIT_FAILURE;
+  }
   auto start = std::chrono::high_resolution_clock::now();
   for (int i = 0; i < num_iterations; i++) {
     decode_frames(dec_info, input_frames);

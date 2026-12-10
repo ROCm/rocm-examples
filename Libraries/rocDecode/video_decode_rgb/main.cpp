@@ -56,10 +56,11 @@ void color_space_conversion_thread(
     std::atomic<bool> &continue_processing, bool convert_to_rgb,
     Dim *p_resize_dim, OutputSurfaceInfo **surf_info,
     OutputSurfaceInfo **res_surf_info, OutputFormatEnum e_output_format,
-    uint8_t *p_rgb_dev_mem, uint8_t *p_resize_dev_mem, bool dump_output_frames,
-    std::string &output_file_path, RocVideoDecoder &viddec,
-    VideoPostProcess &post_proc, MD5Generator *md5_gen_handle,
-    bool b_generate_md5, int device_id, hipStream_t hip_stream) {
+    uint8_t *&p_rgb_dev_mem, uint8_t *&p_resize_dev_mem,
+    bool dump_output_frames, std::string &output_file_path,
+    RocVideoDecoder &viddec, VideoPostProcess &post_proc,
+    MD5Generator *md5_gen_handle, bool b_generate_md5, int device_id,
+    hipStream_t hip_stream) {
 
   size_t rgb_image_size, resize_image_size;
   hipError_t hip_status = hipSuccess;
@@ -268,6 +269,7 @@ int main(int argc, char **argv) {
   hipError_t hip_status = hipSuccess;
   uint8_t *p_rgb_dev_mem = nullptr;
   uint8_t *p_resize_dev_mem = nullptr;
+  bool b_md5_check_failed = false;
   OutputSurfaceMemoryType mem_type = OUT_SURFACE_MEM_DEV_INTERNAL;
   int current_frame_index = 0;
   hipStream_t hip_stream_dec = 0;
@@ -281,7 +283,7 @@ int main(int argc, char **argv) {
                            p_crop_rect, b_extract_sei_messages, disp_delay);
     if (!viddec.CodecSupported(device_id, rocdec_codec_id,
                                demuxer.GetBitDepth())) {
-      std::cerr << "GPU doesn't support codec!" << std::endl;
+      std::cerr << "Error: GPU doesn't support codec!" << std::endl;
       return 1;
     }
     VideoPostProcess post_process;
@@ -387,6 +389,14 @@ int main(int argc, char **argv) {
         return -1;
       }
     }
+    if (p_resize_dev_mem != nullptr) {
+      hip_status = hipFree(p_resize_dev_mem);
+      if (hip_status != hipSuccess) {
+        std::cout << "ERROR: hipFree failed! (" << hip_status << ")"
+                  << std::endl;
+        return -1;
+      }
+    }
     for (int i = 0; i < frame_buffers_size; i++) {
       hip_status = hipFree(frame_buffers[i]);
       if (hip_status != hipSuccess) {
@@ -402,6 +412,10 @@ int main(int argc, char **argv) {
     }
 
     std::cout << "info: Total frame decoded: " << n_frame << std::endl;
+    if (n_frame == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
+    }
     if (!dump_output_frames) {
       std::string info_message = "info: avg decoding time per frame (ms): ";
       if (convert_to_rgb) {
@@ -445,6 +459,7 @@ int main(int argc, char **argv) {
           std::cout << "MD5 digest matches the reference MD5 digest: ";
         } else {
           std::cout << "MD5 digest does not match the reference MD5 digest: ";
+          b_md5_check_failed = true;
         }
         std::cout << ref_md5_string.c_str() << std::endl;
         ref_md5_file.close();
@@ -456,5 +471,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_md5_check_failed ? 1 : 0;
 }

@@ -22,6 +22,7 @@ THE SOFTWARE.
 
 #include "CmdParser/cmdparser.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -43,7 +44,7 @@ void dec_proc(RocVideoDecoder *p_dec, VideoDemuxer *demuxer, int *pn_frame,
               int max_num_frames, OutputSurfaceMemoryType mem_type) {
   int n_video_bytes = 0, n_frame_returned = 0, n_frame = 0;
   int n_pic_decoded = 0, decoded_pics = 0;
-  uint8_t *p_video = nullptr;
+  uint8_t *p_video = nullptr, *p_frame = nullptr;
   int64_t pts = 0;
   double total_dec_time = 0.0;
   auto start_time = std::chrono::high_resolution_clock::now();
@@ -52,12 +53,30 @@ void dec_proc(RocVideoDecoder *p_dec, VideoDemuxer *demuxer, int *pn_frame,
     demuxer->Demux(&p_video, &n_video_bytes, &pts);
     n_frame_returned =
         p_dec->DecodeFrame(p_video, n_video_bytes, 0, pts, &decoded_pics);
+    // exercise the output/display path for the mapped output memory types
+    if (mem_type != OUT_SURFACE_MEM_NOT_MAPPED) {
+      for (int i = 0; i < n_frame_returned; i++) {
+        p_frame = p_dec->GetFrame(&pts);
+        if (p_frame == nullptr) {
+          break;
+        }
+        // release frame
+        p_dec->ReleaseFrame(pts);
+      }
+    }
     n_frame += n_frame_returned;
     n_pic_decoded += decoded_pics;
-    if (max_num_frames && max_num_frames <= n_frame) {
+    if (max_num_frames &&
+        max_num_frames <= n_frame + p_dec->GetNumOfFlushedFrames()) {
       break;
     }
   } while (n_video_bytes);
+  n_frame += p_dec->GetNumOfFlushedFrames();
+  // A single DecodeFrame call can output several frames, so report at most the
+  // -f limit.
+  if (max_num_frames) {
+    n_frame = std::min(n_frame, max_num_frames);
+  }
 
   if (mem_type == OUT_SURFACE_MEM_NOT_MAPPED) {
     p_dec->WaitForDecodeCompletion();
@@ -111,8 +130,7 @@ int main(int argc, char **argv) {
   int device_id = parser.get<int>("d");
   bool b_force_zero_latency = parser.get<bool>("z");
   int disp_delay = parser.get<int>("disp_delay");
-  OutputSurfaceMemoryType mem_type =
-      static_cast<OutputSurfaceMemoryType>(parser.get<int>("m"));
+  int mem_type_arg = parser.get<int>("m");
   uint32_t max_num_frames = parser.get<int>("f");
   int backend = parser.get<int>("backend");
 
@@ -124,6 +142,13 @@ int main(int argc, char **argv) {
     std::cerr << "Device ID must be >= 0" << std::endl;
     return 1;
   }
+  if (mem_type_arg < OUT_SURFACE_MEM_DEV_INTERNAL ||
+      mem_type_arg > OUT_SURFACE_MEM_NOT_MAPPED) {
+    std::cerr << "Memory type must be between 0 and 3" << std::endl;
+    return 1;
+  }
+  OutputSurfaceMemoryType mem_type =
+      static_cast<OutputSurfaceMemoryType>(mem_type_arg);
 
   Rect *p_crop_rect = nullptr;
 
@@ -215,9 +240,8 @@ int main(int argc, char **argv) {
 
       if (!dec->CodecSupported(v_device_id[i], rocdec_codec_id,
                                demuxer->GetBitDepth())) {
-        std::cerr << "Codec not supported on GPU, skipping this file!"
-                  << std::endl;
-        continue;
+        std::cerr << "Error: Codec not supported on GPU!" << std::endl;
+        return 1;
       }
       v_demuxer.push_back(std::move(demuxer));
       v_viddec.push_back(std::move(dec));
@@ -271,6 +295,10 @@ int main(int argc, char **argv) {
     std::cout << "info: Total pictures decoded: " << n_total_dec << std::endl;
     std::cout << "info: Total frames output/displayed: " << n_total
               << std::endl;
+    if (n_total == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
+    }
     std::cout << "info: avg decoding time per picture: " << 1000 / total_fps_dec
               << " ms" << std::endl;
     std::cout << "info: avg decode FPS: " << total_fps_dec << std::endl;

@@ -22,6 +22,7 @@ THE SOFTWARE.
 
 #include "roc_video_dec.h"
 #include "video_demuxer.h"
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <fstream>
@@ -102,6 +103,7 @@ int main(int argc, char **argv) {
 
   int dump_output_frames = output_file_path.empty() ? 0 : 1;
   bool b_md5_check = !md5_file_path.empty();
+  bool b_md5_check_failed = false;
   if (b_md5_check) {
     b_generate_md5 = true;
   }
@@ -222,8 +224,16 @@ int main(int argc, char **argv) {
           static_cast<void *>(md5_generator);
     }
     viddec->SetReconfigParams(&reconfig_params);
+    // Frames output so far, counting those the reconfigure flush callback
+    // output.
+    auto frames_done = [&]() {
+      return static_cast<uint32_t>(n_frame) +
+             static_cast<uint32_t>(viddec->GetNumOfFlushedFrames());
+    };
 
-    for (int i = 0; i < num_iterations; i++) {
+    for (int i = 0; i < num_iterations &&
+                    remaining_frames(num_decoded_frames, frames_done()) > 0;
+         i++) {
       int num_frames_decoded_in_loop = 0;
       pkg_flags = 0;
       for (const auto &file_name : file_names) {
@@ -252,6 +262,10 @@ int main(int argc, char **argv) {
             file_names.size()) {
           pkg_flags |= ROCDEC_PKT_ENDOFSTREAM;
         }
+        // A reconfigure inside DecodeFrame flushes frames through the
+        // callback; keep those within -f too.
+        reconfig_user_struct.frames_left =
+            remaining_frames(num_decoded_frames, frames_done());
         n_frame_returned = viddec->DecodeFrame(bitstream.data(), n_video_bytes,
                                                pkg_flags, pts, &decoded_pics);
         num_frames_decoded_in_loop++;
@@ -260,7 +274,9 @@ int main(int argc, char **argv) {
           std::cerr << "Error: Failed to get Output Surface Info!" << std::endl;
           break;
         }
-        for (int j = 0; j < n_frame_returned; j++) {
+        for (int j = 0; j < n_frame_returned &&
+                        remaining_frames(num_decoded_frames, frames_done()) > 0;
+             j++) {
           pframe = viddec->GetFrame(&pts);
           if (b_generate_md5 && pframe) {
             md5_generator->UpdateMd5ForFrame(pframe, surf_info);
@@ -269,25 +285,33 @@ int main(int argc, char **argv) {
             viddec->SaveFrameToFile(output_file_path, pframe, surf_info);
           }
           viddec->ReleaseFrame(pts);
+          n_frame++;
         }
         auto end_time = std::chrono::high_resolution_clock::now();
         auto time_per_decode =
             std::chrono::duration<double, std::milli>(end_time - start_time)
                 .count();
         total_dec_time += time_per_decode;
-        n_frame += n_frame_returned;
         n_pic_decoded += decoded_pics;
-        if (num_decoded_frames &&
-            static_cast<uint32_t>(n_frame) >= num_decoded_frames) {
+        if (remaining_frames(num_decoded_frames, frames_done()) == 0) {
           break;
         }
       }
     }
-    n_frame += viddec->GetNumOfFlushedFrames();
+    n_frame = static_cast<int>(frames_done());
+    // In -m 3 the decoder counts the pictures pending at a reconfigure itself,
+    // without the callback.
+    if (num_decoded_frames) {
+      n_frame = std::min(n_frame, static_cast<int>(num_decoded_frames));
+    }
 
     std::cout << "info: Total pictures decoded: " << n_pic_decoded << std::endl;
     std::cout << "info: Total frames output/displayed: " << n_frame
               << std::endl;
+    if (n_frame == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
+    }
     if (!dump_output_frames) {
       std::cout << "info: avg decoding time per picture: "
                 << total_dec_time / n_pic_decoded << " ms" << std::endl;
@@ -336,6 +360,7 @@ int main(int argc, char **argv) {
           std::cout << "MD5 digest matches the reference MD5 digest: ";
         } else {
           std::cout << "MD5 digest does not match the reference MD5 digest: ";
+          b_md5_check_failed = true;
         }
         std::cout << ref_md5_string.c_str() << std::endl;
         ref_md5_file.close();
@@ -351,5 +376,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_md5_check_failed ? 1 : 0;
 }
