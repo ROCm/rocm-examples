@@ -124,7 +124,7 @@ jobs:
       fail-fast: false
       matrix:
         distro: ${{ fromJson(needs.gate.outputs.distros) }}
-    uses: ./.github/workflows/build-rocm-examples-reusable.yml
+    uses: $/.github/workflows/build-rocm-examples-reusable.yml
     with:
       distro: ${{ matrix.distro }}
       distro_map: ${{ needs.gate.outputs.distro_map }}
