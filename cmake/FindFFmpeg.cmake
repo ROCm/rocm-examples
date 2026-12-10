@@ -211,7 +211,7 @@ else()
      AND AVCODEC_INCLUDE_DIR AND AVFORMAT_INCLUDE_DIR AND AVUTIL_INCLUDE_DIR)
     set(FFMPEG_FOUND TRUE)
   endif()
-  
+
   if(NOT WIN32 AND (_FFMPEG_AVCODEC_VERSION VERSION_LESS 58.18.100 OR _FFMPEG_AVFORMAT_VERSION VERSION_LESS 58.12.100 OR _FFMPEG_AVUTIL_VERSION VERSION_LESS 56.14.100))
     if(FFMPEG_FOUND)
       message("-- ${White}FFMPEG   required min version - 4.0.4 Found:${FFMPEG_VERSION}")
@@ -222,7 +222,7 @@ else()
     set(FFMPEG_FOUND FALSE)
     message( "-- ${Yellow}NOTE: FindFFmpeg failed to find -- FFMPEG${ColourReset}" )
   endif()
-  
+
   # When pkg-config is not available (e.g. Windows), parse the version from headers
   if(FFMPEG_FOUND AND NOT _FFMPEG_AVCODEC_VERSION AND AVCODEC_INCLUDE_DIR)
     # LIBAVCODEC_VERSION_MAJOR moved to version_major.h in FFmpeg 5.1; older
@@ -299,4 +299,3 @@ else()
     endif()
   endif()
 endif()
-
