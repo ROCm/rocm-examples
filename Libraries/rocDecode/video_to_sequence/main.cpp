@@ -28,16 +28,19 @@ THE SOFTWARE.
 #include <functional>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <mutex>
 #include <queue>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
 #include <filesystem>
 namespace fs = std::filesystem;
 #elif __has_include(<experimental/filesystem>)
@@ -288,13 +291,14 @@ int main(int argc, char **argv) {
   int disp_delay = parser.get<int>("disp_delay");
 
   bool b_extract_sei_messages = false;
+  bool b_unsupported_codec = false;
   Rect *p_crop_rect = nullptr;
   std::vector<std::string> input_file_names;
   int num_files = 0;
 
   try {
     for (const auto &entry : fs::directory_iterator(input_folder_path)) {
-      input_file_names.push_back(entry.path());
+      input_file_names.push_back(entry.path().string());
       num_files++;
     }
     n_threads = ((n_threads > num_files) ? num_files : n_threads);
@@ -349,7 +353,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < num_files; i++) {
       v_demuxer.push_back(
           std::make_unique<VideoDemuxer>(input_file_names[i].c_str()));
-      std::size_t found_file = input_file_names[i].find_last_of('/');
+      std::size_t found_file = input_file_names[i].find_last_of("/\\");
       input_file_names[i] = input_file_names[i].substr(found_file + 1);
       if (b_dump_output_frames) {
         std::size_t found_ext = input_file_names[i].find_last_of('.');
@@ -399,7 +403,7 @@ int main(int argc, char **argv) {
         {
           std::unique_lock<std::mutex> lock(mutex);
           while (!v_dec_info[thread_idx]->decoding_complete) {
-            sleep(1);
+            std::this_thread::sleep_for(std::chrono::seconds(1));
           }
           v_dec_info[thread_idx]->decoding_complete = false;
         }
@@ -425,8 +429,10 @@ int main(int argc, char **argv) {
               v_dec_info[thread_idx]->dec_device_id,
               v_dec_info[thread_idx]->rocdec_codec_id,
               v_dec_info[thread_idx]->bit_depth)) {
-        std::cerr << "Codec not supported on GPU, skipping this file!"
-                  << std::endl;
+        std::cerr << "Error: Codec not supported on GPU for "
+                  << input_file_names[j] << "!" << std::endl;
+        v_dec_info[thread_idx]->decoding_complete = true;
+        b_unsupported_codec = true;
         continue;
       }
       thread_pool.execute_job(
@@ -442,6 +448,10 @@ int main(int argc, char **argv) {
       total_fps += v_fps[i] * static_cast<double>(n_threads) /
                    static_cast<double>(num_files);
       n_total += v_frame[i];
+    }
+    if (n_total == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
     }
     if (!b_dump_output_frames) {
       std::cout << "info: Total frame decoded: " << n_total << std::endl;
@@ -467,5 +477,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_unsupported_codec ? 1 : 0;
 }

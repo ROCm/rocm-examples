@@ -79,7 +79,7 @@ Then optionally narrow with channels / targets / distros (absent =
 applies everywhere). Always include a ``reason``.
 """
 
-# rocDecode leaf directories. All ten need the video test data + utility sources
+# rocDecode leaf directories. All eleven need the video test data + utility sources
 # under $ROCM_PATH/share/rocdecode. The pinned stable image ships these via the
 # amdrocm-decode-test package, and the nightly "-tests" tarball carries them too, so
 # rocDecode builds and its tests run in both. The nightly whl install does NOT
@@ -91,6 +91,7 @@ applies everywhere). Always include a ``reason``.
 _ROCDECODE_DIRS = [
     "rocdec_decode",
     "video_decode",
+    "video_decode_async",
     "video_decode_batch",
     "video_decode_mem",
     "video_decode_multi_files",

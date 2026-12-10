@@ -26,15 +26,19 @@ THE SOFTWARE.
 #include "roc_video_dec.h"
 #include "rocdecode/roc_bitstream_reader.h"
 #include "video_demuxer.h"
+#include <algorithm>
 #include <chrono>
+#include <cinttypes>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#endif
 
 #include "rocdecode_utils.hpp"
 
@@ -58,6 +62,7 @@ int main(int argc, char **argv) {
   bool b_extract_sei_messages = false;
   bool b_generate_md5 = false;
   bool b_md5_check = false;
+  bool b_md5_check_failed = false;
   Rect crop_rect = {};
   Rect *p_crop_rect = nullptr;
   OutputSurfaceMemoryType mem_type =
@@ -161,7 +166,8 @@ int main(int argc, char **argv) {
 
   // Parse seek criteria
   std::string seek_str = parser.get<std::string>("seek_criteria");
-  if (2 != sscanf(seek_str.c_str(), "%d,%lu", &seek_criteria, &seek_to_frame)) {
+  if (2 !=
+      sscanf(seek_str.c_str(), "%d,%" SCNu64, &seek_criteria, &seek_to_frame)) {
     std::cerr << "Error: Invalid seek_criteria format. Use: criteria,frame"
               << std::endl;
     return 1;
@@ -172,7 +178,7 @@ int main(int argc, char **argv) {
   }
 
   try {
-    std::size_t found_file = input_file_path.find_last_of('/');
+    std::size_t found_file = input_file_path.find_last_of("/\\");
     std::cout << "info: Input file: " << input_file_path.substr(found_file + 1)
               << std::endl;
     VideoDemuxer *demuxer;
@@ -281,6 +287,12 @@ int main(int argc, char **argv) {
     double total_dec_time = 0;
     bool first_frame = true;
     MD5Generator *md5_generator = nullptr;
+    // Frames output so far, counting those the reconfigure flush callback
+    // output.
+    auto frames_done = [&]() {
+      return static_cast<uint32_t>(n_frame) +
+             static_cast<uint32_t>(viddec->GetNumOfFlushedFrames());
+    };
 
     // initialize reconfigure params: the following is configured to dump to
     // output which is relevant for this sample
@@ -343,6 +355,10 @@ int main(int argc, char **argv) {
       if (n_video_bytes == 0) {
         pkg_flags |= ROCDEC_PKT_ENDOFSTREAM;
       }
+      // A reconfigure inside DecodeFrame flushes frames through the callback;
+      // keep those within -f too.
+      reconfig_user_struct.frames_left =
+          remaining_frames(num_decoded_frames, frames_done());
       n_frame_returned = viddec->DecodeFrame(pvideo, n_video_bytes, pkg_flags,
                                              pts, &decoded_pics);
 
@@ -351,7 +367,9 @@ int main(int argc, char **argv) {
         std::cerr << "Error: Failed to get Output Surface Info!" << std::endl;
         break;
       }
-      for (int i = 0; i < n_frame_returned; i++) {
+      for (int i = 0; i < n_frame_returned &&
+                      remaining_frames(num_decoded_frames, frames_done()) > 0;
+           i++) {
         pframe = viddec->GetFrame(&pts);
         if (b_generate_md5 && pframe) {
           md5_generator->UpdateMd5ForFrame(pframe, surf_info);
@@ -361,24 +379,32 @@ int main(int argc, char **argv) {
         }
         // release frame
         viddec->ReleaseFrame(pts);
+        n_frame++;
       }
       auto end_time = std::chrono::high_resolution_clock::now();
       auto time_per_decode =
           std::chrono::duration<double, std::milli>(end_time - start_time)
               .count();
       total_dec_time += time_per_decode;
-      n_frame += n_frame_returned;
       n_pic_decoded += decoded_pics;
-      if (num_decoded_frames &&
-          num_decoded_frames <= static_cast<uint32_t>(n_frame)) {
+      if (remaining_frames(num_decoded_frames, frames_done()) == 0) {
         break;
       }
     } while (n_video_bytes);
 
-    n_frame += viddec->GetNumOfFlushedFrames();
+    n_frame = static_cast<int>(frames_done());
+    // In -m 3 the decoder counts the pictures pending at a reconfigure itself,
+    // without the callback.
+    if (num_decoded_frames) {
+      n_frame = std::min(n_frame, static_cast<int>(num_decoded_frames));
+    }
     std::cout << "info: Total pictures decoded: " << n_pic_decoded << std::endl;
     std::cout << "info: Total frames output/displayed: " << n_frame
               << std::endl;
+    if (n_frame == 0) {
+      std::cerr << "Error: No frames were decoded!" << std::endl;
+      return 1;
+    }
     if (!dump_output_frames) {
       std::cout << "info: avg decoding time per picture: "
                 << total_dec_time / n_pic_decoded << " ms" << std::endl;
@@ -427,6 +453,7 @@ int main(int argc, char **argv) {
           std::cout << "MD5 digest matches the reference MD5 digest: ";
         } else {
           std::cout << "MD5 digest does not match the reference MD5 digest: ";
+          b_md5_check_failed = true;
         }
         std::cout << ref_md5_string.c_str() << std::endl;
         ref_md5_file.close();
@@ -447,5 +474,5 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  return 0;
+  return b_md5_check_failed ? 1 : 0;
 }

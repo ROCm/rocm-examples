@@ -23,6 +23,7 @@
 EXAMPLES := \
 	rocdec_decode \
 	video_decode \
+	video_decode_async \
 	video_decode_batch \
 	video_decode_caps \
 	video_decode_mem \
