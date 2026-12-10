@@ -29,11 +29,13 @@ THE SOFTWARE.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <sstream>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#endif
 
 #include "rocdecode_utils.hpp"
 
@@ -187,7 +189,7 @@ int main(int argc, char **argv) {
       std::string device_name, gcn_arch_name;
       int pci_bus_id, pci_domain_id, pci_device_id;
 
-      std::size_t found_file = file_data.in_file.find_last_of('/');
+      std::size_t found_file = file_data.in_file.find_last_of("/\\");
       std::cout << "info: Input file: "
                 << file_data.in_file.substr(found_file + 1) << std::endl;
       viddec->GetDeviceinfo(device_name, gcn_arch_name, pci_bus_id,

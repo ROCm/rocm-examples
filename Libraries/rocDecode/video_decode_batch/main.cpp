@@ -27,15 +27,18 @@ THE SOFTWARE.
 #include <functional>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <mutex>
 #include <queue>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
 #include <filesystem>
 #else
 #include <experimental/filesystem>
@@ -208,7 +211,8 @@ int main(int argc, char **argv) {
 
   bool b_dump_output_frames = !output_folder_path.empty();
   if (b_dump_output_frames) {
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
     if (std::filesystem::is_directory(output_folder_path)) {
       std::filesystem::remove_all(output_folder_path);
     }
@@ -228,14 +232,15 @@ int main(int argc, char **argv) {
   std::vector<std::string> input_file_paths, input_file_names;
 
   try {
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
     for (const auto &entry :
          std::filesystem::directory_iterator(input_folder_path)) {
 #else
     for (const auto &entry :
          std::experimental::filesystem::directory_iterator(input_folder_path)) {
 #endif
-      input_file_paths.push_back(entry.path());
+      input_file_paths.push_back(entry.path().string());
     }
     if (input_file_paths.empty()) {
       std::cerr << "Error: No input files found in " << input_folder_path
@@ -312,7 +317,7 @@ int main(int argc, char **argv) {
       std::unique_ptr<VideoDemuxer> demuxer(
           new VideoDemuxer(input_file_path.c_str()));
       std::string input_file_name =
-          input_file_path.substr(input_file_path.find_last_of('/') + 1);
+          input_file_path.substr(input_file_path.find_last_of("/\\") + 1);
       // VideoDemuxer doesn't throw when it can't open the file or find a video
       // stream; it leaves the bit depth at 0 and the codec ID unset.
       if (demuxer->GetBitDepth() == 0) {

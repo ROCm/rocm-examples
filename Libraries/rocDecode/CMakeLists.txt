@@ -29,10 +29,6 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/${folder_bin})
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/HipPlatform.cmake")
 detect_system_platform()
-if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
-    message(STATUS "rocDecode examples are only available on Linux")
-    return()
-endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/ROCmPath.cmake")
 
@@ -50,6 +46,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/../../cmake")
 find_package(FFmpeg QUIET)
 if(FFMPEG_FOUND)
     add_subdirectory(video_decode)
+    add_subdirectory(video_decode_async)
     add_subdirectory(video_decode_batch)
     add_subdirectory(video_decode_mem)
     add_subdirectory(video_decode_multi_files)

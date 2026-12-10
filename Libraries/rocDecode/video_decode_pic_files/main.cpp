@@ -28,11 +28,13 @@ THE SOFTWARE.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
+#include <vector>
+#ifndef _WIN32
+#include <libgen.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <vector>
+#endif
 #if ENABLE_HOST_DECODE
 #include "ffmpeg_video_dec.h"
 #endif
@@ -244,7 +246,7 @@ int main(int argc, char **argv) {
           return 1;
         }
         in_file.seekg(0, std::ios::end);
-        n_video_bytes = in_file.tellg();
+        n_video_bytes = static_cast<int>(in_file.tellg());
         if (static_cast<size_t>(n_video_bytes) > bitstream.size()) {
           bitstream.resize(n_video_bytes);
         }

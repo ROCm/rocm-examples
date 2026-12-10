@@ -28,14 +28,17 @@ THE SOFTWARE.
 #include "video_demuxer.h"
 #include <algorithm>
 #include <chrono>
+#include <cinttypes>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#endif
 
 #include "rocdecode_utils.hpp"
 
@@ -163,7 +166,8 @@ int main(int argc, char **argv) {
 
   // Parse seek criteria
   std::string seek_str = parser.get<std::string>("seek_criteria");
-  if (2 != sscanf(seek_str.c_str(), "%d,%lu", &seek_criteria, &seek_to_frame)) {
+  if (2 !=
+      sscanf(seek_str.c_str(), "%d,%" SCNu64, &seek_criteria, &seek_to_frame)) {
     std::cerr << "Error: Invalid seek_criteria format. Use: criteria,frame"
               << std::endl;
     return 1;
@@ -174,7 +178,7 @@ int main(int argc, char **argv) {
   }
 
   try {
-    std::size_t found_file = input_file_path.find_last_of('/');
+    std::size_t found_file = input_file_path.find_last_of("/\\");
     std::cout << "info: Input file: " << input_file_path.substr(found_file + 1)
               << std::endl;
     VideoDemuxer *demuxer;

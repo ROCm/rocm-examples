@@ -27,11 +27,13 @@ THE SOFTWARE.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
+#include <vector>
+#ifndef _WIN32
+#include <libgen.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <vector>
+#endif
 
 #include "roc_video_dec.h"
 #include "rocdecode/roc_bitstream_reader.h"
@@ -178,7 +180,7 @@ int main(int argc, char **argv) {
   }
 
   try {
-    std::size_t found_file = input_file_path.find_last_of('/');
+    std::size_t found_file = input_file_path.find_last_of("/\\");
     std::cout << "info: Input file: " << input_file_path.substr(found_file + 1)
               << std::endl;
     std::cout << "info: Using built-in bitstream reader" << std::endl;

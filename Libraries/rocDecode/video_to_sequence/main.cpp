@@ -28,16 +28,19 @@ THE SOFTWARE.
 #include <functional>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <mutex>
 #include <queue>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
 #include <filesystem>
 namespace fs = std::filesystem;
 #elif __has_include(<experimental/filesystem>)
@@ -295,7 +298,7 @@ int main(int argc, char **argv) {
 
   try {
     for (const auto &entry : fs::directory_iterator(input_folder_path)) {
-      input_file_names.push_back(entry.path());
+      input_file_names.push_back(entry.path().string());
       num_files++;
     }
     n_threads = ((n_threads > num_files) ? num_files : n_threads);
@@ -350,7 +353,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < num_files; i++) {
       v_demuxer.push_back(
           std::make_unique<VideoDemuxer>(input_file_names[i].c_str()));
-      std::size_t found_file = input_file_names[i].find_last_of('/');
+      std::size_t found_file = input_file_names[i].find_last_of("/\\");
       input_file_names[i] = input_file_names[i].substr(found_file + 1);
       if (b_dump_output_frames) {
         std::size_t found_ext = input_file_names[i].find_last_of('.');
@@ -400,7 +403,7 @@ int main(int argc, char **argv) {
         {
           std::unique_lock<std::mutex> lock(mutex);
           while (!v_dec_info[thread_idx]->decoding_complete) {
-            sleep(1);
+            std::this_thread::sleep_for(std::chrono::seconds(1));
           }
           v_dec_info[thread_idx]->decoding_complete = false;
         }

@@ -26,11 +26,13 @@ THE SOFTWARE.
 #include <chrono>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#endif
 #if ENABLE_HOST_DECODE
 #include "ffmpeg_video_dec.h"
 #endif
@@ -197,7 +199,7 @@ int main(int argc, char **argv) {
     int hip_vis_dev_count = 0;
     get_env_var("HIP_VISIBLE_DEVICES", hip_vis_dev_count);
 
-    std::size_t found_file = input_file_path.find_last_of('/');
+    std::size_t found_file = input_file_path.find_last_of("/\\");
     std::cout << "info: Input file: " << input_file_path.substr(found_file + 1)
               << std::endl;
     std::cout << "info: Number of threads: " << n_thread << std::endl;
@@ -247,8 +249,8 @@ int main(int argc, char **argv) {
       v_viddec.push_back(std::move(dec));
     }
 
-    float total_fps = 0;
-    float total_fps_dec = 0;
+    double total_fps = 0;
+    double total_fps_dec = 0;
     std::vector<std::thread> v_thread;
     std::vector<double> v_fps, v_fps_dec;
     std::vector<int> v_frame, v_frame_dec;

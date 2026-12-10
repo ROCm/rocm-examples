@@ -28,10 +28,12 @@ THE SOFTWARE.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <string>
-#include <sys/stat.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#endif
 
 #include "md5.h"
 #include "rocdecode_utils.hpp"
@@ -46,7 +48,7 @@ public:
       exit(-1);
     }
     fp_in_.seekg(0, fp_in_.end);
-    int length = fp_in_.tellg();
+    size_t length = static_cast<size_t>(fp_in_.tellg());
     fp_in_.seekg(0, fp_in_.beg);
     io_buffer_size_ = length;
   }

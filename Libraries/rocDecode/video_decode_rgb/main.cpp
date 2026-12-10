@@ -29,14 +29,16 @@ THE SOFTWARE.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <mutex>
 #include <queue>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "CmdParser/cmdparser.hpp"
 #include "example_utils.hpp"
@@ -156,7 +158,8 @@ void color_space_conversion_thread(
     }
     if (b_generate_md5) {
       if (convert_to_rgb) {
-        md5_gen_handle->UpdateMd5ForDataBuffer(p_rgb_dev_mem, rgb_image_size);
+        md5_gen_handle->UpdateMd5ForDataBuffer(
+            p_rgb_dev_mem, static_cast<int>(rgb_image_size));
       } else {
         md5_gen_handle->UpdateMd5ForFrame(frame, p_surf_info);
       }
