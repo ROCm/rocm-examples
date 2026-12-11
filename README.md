@@ -151,6 +151,7 @@ The following options are available when building with CMake.
 - [Applications](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/) groups a number of examples ... .
   - [bitonic_sort](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/bitonic_sort/): Showcases how to order an array of $n$ elements using a GPU implementation of the bitonic sort.
   - [convolution](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/convolution/): A simple GPU implementation for the calculation of discrete convolutions.
+  - [dedispersion](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/dedispersion/): GPU implementation of incoherent dedispersion (delay-and-sum) over a radio dynamic spectrum.
   - [floyd_warshall](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/floyd_warshall/): Showcases a GPU implementation of the Floyd-Warshall algorithm for finding shortest paths in certain types of graphs.
   - [histogram](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/histogram/): Histogram over a byte array with memory bank optimization.
   - [monte_carlo_pi](https://github.com/ROCm/rocm-examples/tree/amd-staging/Applications/monte_carlo_pi/): Monte Carlo estimation of $\pi$ using hipRAND for random number generation and hipCUB for evaluation.
