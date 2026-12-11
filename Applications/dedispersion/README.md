@@ -34,11 +34,9 @@ intentional and matches the reference implementation.
 - The dynamic spectrum is stored row-major as `x[freq][time]`; one thread
   computes one output element and walks the frequency axis, so consecutive
   threads issue consecutive addresses for every channel.
-- The reference frequency is the **last** channel of the input, not the highest
-  one, and delays are truncated towards zero rather than rounded.
-- Both conventions are copied verbatim from the reference implementation,
-  because offset conventions are the part of a dedispersion kernel that is
-  hardest to notice when they are wrong.
+- The reference frequency is the last channel of the input, and delays are
+  truncated towards zero; both match the reference implementation, so results
+  can be compared against existing dedispersion codes.
 - The kernel is memory-bound: it reads the whole dynamic spectrum once per trial
   dispersion measure, so the reported `GB/s` is a more meaningful figure than
   the floating point throughput. The kernel deliberately stays scalar and
@@ -46,10 +44,8 @@ intentional and matches the reference implementation.
   problem size, while at much larger dispersion-measure counts (order 1000) a
   layout that loads a whole cache line per channel is measurably faster, since
   the shifts prevent wide aligned loads here.
-- Passing the time resolution in seconds instead of milliseconds multiplies all
-  delays by 1000. The offsets then fall outside the time axis and the output
-  silently degenerates into a plain channel sum, so the unit convention is
-  documented in the code.
+- The time resolution is expressed in milliseconds; the value is a required
+  argument of the host code, so the unit is explicit at the call site.
 
 ## Prerequisites
 

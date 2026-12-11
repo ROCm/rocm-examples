@@ -34,13 +34,11 @@
 
 namespace {
 
-/// \brief The dispersion constant, in the unit system used below.
+/// \brief The dispersion constant for the unit system used here.
 ///
-/// With frequencies in MHz and arrival times in ms, the dispersive delay of a
-/// signal arriving at frequency \p f, relative to the reference frequency, is
-/// `4.15e3 * dm * (1/f^2 - 1/f_ref^2)` milliseconds. Passing seconds instead of
-/// milliseconds multiplies every delay by 1000 and silently clamps all offsets
-/// to the edges of the time axis, so the unit convention matters.
+/// With frequencies in MHz and arrival times in milliseconds, the dispersive
+/// delay of a signal arriving at frequency \p f, relative to the reference
+/// frequency, is `4.15e3 * dm * (1/f^2 - 1/f_ref^2)` milliseconds.
 constexpr float dispersion_constant = 4.15e3f;
 
 /// \brief Size of the dynamic spectrum and of the dispersion-measure grid.
