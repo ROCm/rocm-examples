@@ -41,9 +41,11 @@ intentional and matches the reference implementation.
   hardest to notice when they are wrong.
 - The kernel is memory-bound: it reads the whole dynamic spectrum once per trial
   dispersion measure, so the reported `GB/s` is a more meaningful figure than
-  the floating point throughput. No explicit vectorization or double buffering
-  is used, as measurements on a Radeon PRO W7900D show that scalar loads already
-  reach the cache-bandwidth ceiling.
+  the floating point throughput. The kernel deliberately stays scalar and
+  readable: on a Radeon PRO W7900D it already reaches ~950 GB/s at the default
+  problem size, while at much larger dispersion-measure counts (order 1000) a
+  layout that loads a whole cache line per channel is measurably faster, since
+  the shifts prevent wide aligned loads here.
 - Passing the time resolution in seconds instead of milliseconds multiplies all
   delays by 1000. The offsets then fall outside the time axis and the output
   silently degenerates into a plain channel sum, so the unit convention is
