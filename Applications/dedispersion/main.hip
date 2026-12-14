@@ -38,8 +38,8 @@ namespace {
 ///
 /// With frequencies in MHz and arrival times in milliseconds, the dispersive
 /// delay of a signal arriving at frequency \p f, relative to the reference
-/// frequency, is `4.15e3 * dm * (1/f^2 - 1/f_ref^2)` milliseconds.
-constexpr float dispersion_constant = 4.15e3f;
+/// frequency, is `4.148808e6 * dm * (1/f^2 - 1/f_ref^2)` milliseconds.
+constexpr float dispersion_constant = 4.148808e6f;
 
 /// \brief Size of the dynamic spectrum and of the dispersion-measure grid.
 struct problem_size {
@@ -152,13 +152,15 @@ dedispersion_data generate_input(problem_size size, float time_reso,
     sample += noise(generator);
   }
 
-  // Plant the pulse: the row of the reference frequency keeps its arrival time,
-  // every other row arrives earlier by the dispersive delay.
+  // Plant the pulse: the reference frequency keeps its arrival time, lower
+  // frequencies arrive later by the same reference-relative delay the kernel
+  // undoes, so dedispersing at `planted_dm` lines the pulse up in one sample.
   const int pulse_time = size.n_time / 3;
   for (int freq_idx = 0; freq_idx < size.n_freq; ++freq_idx) {
     const float delay = dispersion_constant * planted_dm *
-                        input.inv_freq_sq[freq_idx] * input.inv_time_reso;
-    const int arrival = pulse_time - static_cast<int>(delay);
+                        (input.inv_freq_sq[freq_idx] - input.inv_ref_freq_sq) *
+                        input.inv_time_reso;
+    const int arrival = pulse_time + static_cast<int>(delay);
     if (arrival >= 0 && arrival < size.n_time) {
       input.data[static_cast<size_t>(freq_idx) * size.n_time + arrival] += 1.0f;
     }
