@@ -1,6 +1,6 @@
 # Dedispersion
 
-## Summary
+## Description
 
 This example demonstrates a GPU implementation of **incoherent dedispersion**, the
 delay-and-sum operation at the heart of pulsar and fast radio burst (FRB) search
@@ -14,12 +14,13 @@ arrival-time delay of a channel at frequency `f`, relative to a reference
 frequency `f_ref`, is
 
 ```math
-\Delta t(f) = 4.15 \cdot 10^{3} \cdot \mathrm{dm} \cdot \left( \frac{1}{f^{2}} - \frac{1}{f_\mathrm{ref}^{2}} \right)
+\Delta t(f) = 4.148808 \cdot 10^{6} \cdot \mathrm{dm} \cdot \left( \frac{1}{f^{2}} - \frac{1}{f_\mathrm{ref}^{2}} \right)
 ```
 
-with `f` in MHz and `Δt` in milliseconds. Incoherent dedispersion simply shifts
-every frequency channel by its delay and sums the channels, producing one
-time series per trial dispersion measure:
+with `f` in MHz and `\Delta t` in milliseconds. (The constant is `4.148808` with
+`f` in GHz and `\Delta t` in ms; converting GHz to MHz multiplies it by `10^{6}`.)
+Incoherent dedispersion shifts every frequency channel by its delay and sums the
+channels, producing one time series per trial dispersion measure:
 
 ```math
 y(d, t) = \sum_{i} x\left(i,\; t + \left\lfloor \Delta t(f_i) \right\rfloor\right)
@@ -46,6 +47,62 @@ intentional and matches the reference implementation.
   the shifts prevent wide aligned loads here.
 - The time resolution is expressed in milliseconds; the value is a required
   argument of the host code, so the unit is explicit at the call site.
+
+## Key APIs and Concepts
+
+- The kernel (`dedisperse_kernel`) is launched in a 2-dimensional grid: the first
+  dimension covers the time axis, one thread per output sample, and the second
+  dimension is the trial dispersion measure, so every block of a row works on
+  one DM and re-reads the same spectrum rows as its neighbours.
+
+- Device memory is allocated with `hipMalloc` and released with `hipFree`. The
+  dynamic spectrum, the per-channel `1/f^2` table, the DM grid and the output are
+  separate allocations, which keeps the kernel interface flat and free of
+  per-channel recomputation.
+
+- `hipMemcpy` moves the spectrum and the DM-dependent tables from host to device
+  (`hipMemcpyHostToDevice`) and the dedispersed series back
+  (`hipMemcpyDeviceToHost`).
+
+- `dedisperse_kernel<<<...>>>` queues the kernel on the default stream
+  (`hipStreamDefault`), so launches execute in order. `hipGetLastError` reports
+  whether a launch failed, and `hipDeviceSynchronize` waits for the work to
+  complete before the result is copied back.
+
+- `hipEventCreate`, `hipEventRecord`, `hipEventSynchronize`,
+  `hipEventElapsedTime` and `hipEventDestroy` measure the kernel time: events are
+  recorded before and after a launch, and the elapsed time is read in
+  milliseconds. A warm-up launch is excluded from the measurement.
+
+- `__global__` marks the kernel, `blockIdx` / `blockDim` / `threadIdx` give each
+  thread its output element, and `__restrict__` on the pointer arguments tells
+  the compiler the buffers do not alias.
+
+## Demonstrated API Calls
+
+### HIP runtime
+
+#### Device symbols
+
+- `blockIdx`
+- `blockDim`
+- `threadIdx`
+
+#### Host symbols
+
+- `__global__`
+- `hipDeviceSynchronize`
+- `hipEventCreate`
+- `hipEventDestroy`
+- `hipEventElapsedTime`
+- `hipEventRecord`
+- `hipEventSynchronize`
+- `hipFree`
+- `hipGetLastError`
+- `hipMalloc`
+- `hipMemcpy`
+- `hipMemcpyDeviceToHost`
+- `hipMemcpyHostToDevice`
 
 ## Prerequisites
 
@@ -89,14 +146,15 @@ with a non-zero status if the results differ.
 
 ```text
 Dedispersing 64 DMs over a 1024 x 4096 dynamic spectrum
-  kernel time:   1.14 ms
-  throughput:    235 Gelem/s
-  read bandwidth 941 GB/s
+  kernel time:   0.56 ms
+  throughput:    478 Gelem/s
+  read bandwidth 1912 GB/s
   max error:     0 (compared to the single-threaded reference)
 ```
 
 Timings are taken as the best of 20 runs and vary with the GPU model and the
-size of the problem.
+size of the problem. The reported bandwidth exceeds the DRAM peak of the card
+because the 16 MB dynamic spectrum stays resident in cache.
 
 ## Further reading
 
