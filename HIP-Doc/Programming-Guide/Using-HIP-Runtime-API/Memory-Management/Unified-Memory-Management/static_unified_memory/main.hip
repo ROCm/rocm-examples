@@ -56,9 +56,10 @@ int main() {
   // Print the result.
   std::cout << a << " + " << b << " = " << c << std::endl;
 
-  if (a + b != c)
-  {
-    std::cout << "Incorrect test result. It is showing " << a << " + " << b << " = " << c << " but HIP doesn't detect the error!" << std::endl;
+  if (a + b != c) {
+    std::cout << "Incorrect test result. It is showing " << a << " + " << b
+              << " = " << c << " but HIP doesn't detect the error!"
+              << std::endl;
     return 1;
   }
 
