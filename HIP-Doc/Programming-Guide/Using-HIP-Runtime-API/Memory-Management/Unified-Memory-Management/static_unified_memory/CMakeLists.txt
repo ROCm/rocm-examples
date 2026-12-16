@@ -45,5 +45,8 @@ set_target_properties(${example_name} PROPERTIES $<$<COMPILE_LANGUAGE:CUDA>:CUDA
                                                  $<$<COMPILE_LANGUAGE:HIP>:HIP_EXTENSIONS OFF>)
 target_compile_features(${example_name} PRIVATE cuda_std_17 hip_std_17)
 target_include_directories(${example_name} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:${ROCM_PATH}/include>)
+if(ROCM_EXAMPLES_GPU_LANGUAGE STREQUAL "CUDA")
+    target_link_libraries(${example_name} PRIVATE cuda)
+endif()
 
 install(TARGETS ${example_name})
