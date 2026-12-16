@@ -43,6 +43,18 @@ __global__ void add(int *a, int *b, int *c) { *c = *a + *b; }
 __managed__ int a, b, c;
 
 int main() {
+  // Check HMM support
+  int device = 0;
+  int managed_memory_supported = 0;
+  HIP_CHECK(hipGetDevice(&device));
+  HIP_CHECK(hipDeviceGetAttribute(&managed_memory_supported,
+                                  hipDeviceAttributeManagedMemory, device));
+  if (!managed_memory_supported) {
+    std::cout << "Skipping, device " << device
+              << " does not support managed memory" << std::endl;
+    return 77;
+  }
+
   // Setup input values.
   a = 1;
   b = 2;
