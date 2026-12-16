@@ -303,7 +303,7 @@ int main(int argc, char **argv) {
   std::cout << "Initializing centroids...\n";
   std::vector<float> centroids =
       initializeCentroids(data, length, dimension, k);
-  std::vector<int> membership(length, 0);
+  std::vector<int> membership(length, -1);
 
   std::cout << "Starting KMeans iterations...\n\n";
 
