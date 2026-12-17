@@ -55,27 +55,23 @@ find_package(libdw REQUIRED)
 find_package(amd_comgr REQUIRED)
 find_package(Threads REQUIRED)
 
-# librocprof-trace-decoder ships alongside the rest of the ROCm install but
-# isn't covered by any find_package() above. Locate it relative to
-# ROCM_PATH (set by ROCmPath.cmake) instead of leaving the example to fall
-# back to its hardcoded /opt/rocm/lib default, which doesn't exist on
-# TheRock-style tarball/whl installs.
-find_library(
-    ROCPROFILER_TRACE_DECODER_LIBRARY
-    NAMES rocprof-trace-decoder
-    HINTS ${ROCM_PATH}
-    PATHS ${ROCM_PATH}
-    PATH_SUFFIXES lib)
-
 add_executable(${example_name} main.cpp client.cpp)
 # Make example runnable using ctest
 add_test(NAME ${example_name} COMMAND ${example_name})
 
-if(ROCPROFILER_TRACE_DECODER_LIBRARY)
-    cmake_path(GET ROCPROFILER_TRACE_DECODER_LIBRARY PARENT_PATH ROCPROFILER_TRACE_DECODER_LIB_DIR)
-    set_tests_properties(
-        ${example_name} PROPERTIES
-        ENVIRONMENT "ROCPROFILER_TRACE_DECODER_LIB_PATH=${ROCPROFILER_TRACE_DECODER_LIB_DIR}")
+# find_package(rocprofiler-sdk) above loads rocprofiler_sdk_find_trace_decoder()
+# from the package's own installed CMake Modules (rocprofiler-sdk-utilities.cmake).
+# Use it to locate librocprof-trace-decoder.so relative to the actual install
+# instead of leaving the example to fall back to its hardcoded /opt/rocm/lib
+# default, which doesn't exist on TheRock-style tarball/whl installs. Guard
+# with COMMAND in case an older or repackaged rocprofiler-sdk doesn't ship it.
+if(COMMAND rocprofiler_sdk_find_trace_decoder)
+    rocprofiler_sdk_find_trace_decoder()
+    if(attdecoder_FOUND)
+        set_tests_properties(
+            ${example_name} PROPERTIES
+            ENVIRONMENT "ROCPROFILER_TRACE_DECODER_LIB_PATH=${attdecoder_LIB_DIR}")
+    endif()
 endif()
 
 # Link to example library
