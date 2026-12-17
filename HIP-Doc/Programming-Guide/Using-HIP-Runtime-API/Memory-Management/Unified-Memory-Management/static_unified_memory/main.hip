@@ -53,14 +53,13 @@ int main() {
 
   // Wait for GPU to finish before accessing on host.
   HIP_CHECK(hipDeviceSynchronize());
-  
+
   // Print the result.
-  if(a + b == c) {
+  if (a + b == c) {
     std::cout << a << " + " << b << " = " << c << std::endl;
-  }
-  else
-  {
-    std::cout << "Incorrect result. Expected: " << a + b << ", actual: " << c << std::endl;
+  } else {
+    std::cout << "Incorrect result. Expected: " << a + b << ", actual: " << c
+              << std::endl;
     eturn EXIT_FAILURE;
   }
 
