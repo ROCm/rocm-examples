@@ -60,7 +60,7 @@ int main() {
   } else {
     std::cout << "Incorrect result. Expected: " << a + b << ", actual: " << c
               << std::endl;
-    eturn EXIT_FAILURE;
+    return EXIT_FAILURE;
   }
 
   return 0;
