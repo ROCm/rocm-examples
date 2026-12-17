@@ -46,6 +46,7 @@ int main() {
   // Setup input values.
   a = 1;
   b = 2;
+  c = 0;
 
   // Launch add() kernel on GPU.
   add<<<1, 1>>>(&a, &b, &c);
@@ -53,14 +54,13 @@ int main() {
   // Wait for GPU to finish before accessing on host.
   HIP_CHECK(hipDeviceSynchronize());
 
-  // Print the result.
-  std::cout << a << " + " << b << " = " << c << std::endl;
-
-  if (a + b != c) {
-    std::cout << "Incorrect test result. It is showing " << a << " + " << b
-              << " = " << c << " but HIP doesn't detect the error!"
-              << std::endl;
-    return 1;
+  if(a + b == c) {
+    std::cout << a << " + " << b << " = " << c << std::endl;
+  }
+  else
+  {
+    std::cout << "Incorrect result. Expected: " << a + b << ", actual: " << c << std::endl;
+    eturn EXIT_FAILURE;
   }
 
   return 0;
