@@ -59,6 +59,21 @@ add_executable(${example_name} main.cpp client.cpp)
 # Make example runnable using ctest
 add_test(NAME ${example_name} COMMAND ${example_name})
 
+# find_package(rocprofiler-sdk) above loads rocprofiler_sdk_find_trace_decoder()
+# from the package's own installed CMake Modules (rocprofiler-sdk-utilities.cmake).
+# Use it to locate librocprof-trace-decoder.so relative to the actual install
+# instead of leaving the example to fall back to its hardcoded /opt/rocm/lib
+# default, which doesn't exist on TheRock-style tarball/whl installs. Guard
+# with COMMAND in case an older or repackaged rocprofiler-sdk doesn't ship it.
+if(COMMAND rocprofiler_sdk_find_trace_decoder)
+    rocprofiler_sdk_find_trace_decoder()
+    if(attdecoder_FOUND)
+        set_tests_properties(
+            ${example_name} PROPERTIES
+            ENVIRONMENT "ROCPROFILER_TRACE_DECODER_LIB_PATH=${attdecoder_LIB_DIR}")
+    endif()
+endif()
+
 # Link to example library
 target_link_libraries(${example_name} PRIVATE rocprofiler-sdk::rocprofiler-sdk Threads::Threads rocprofiler-sdk-roctx::rocprofiler-sdk-roctx libdw::libdw amd_comgr ${CXX_FS_LIBRARY})
 
