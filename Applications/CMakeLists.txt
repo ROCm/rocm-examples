@@ -39,6 +39,7 @@ find_package(glfw3 QUIET)
 
 add_subdirectory(bitonic_sort)
 add_subdirectory(convolution)
+add_subdirectory(dedispersion)
 add_subdirectory(floyd_warshall)
 add_subdirectory(histogram)
 add_subdirectory(prefix_sum)
