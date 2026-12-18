@@ -25,6 +25,7 @@ THE SOFTWARE.
 
 #include "example_utils.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -47,7 +48,18 @@ typedef struct reconfig_dump_file_struct_t {
   bool b_dump_frames_to_file;
   std::string output_file_name;
   void *md5_generator_handle;
+  uint32_t frames_left =
+      UINT32_MAX; // frames the callback may still output under a -f limit
 } reconfig_dump_file_struct;
+
+// Frames still allowed under a -f limit of frame_limit (0 means no limit)
+// after frames_done.
+inline uint32_t remaining_frames(uint32_t frame_limit, uint32_t frames_done) {
+  if (frame_limit == 0) {
+    return UINT32_MAX;
+  }
+  return frames_done < frame_limit ? frame_limit - frames_done : 0;
+}
 
 // Callback function to flush last frames and save it to file when reconfigure
 // happens
@@ -67,10 +79,17 @@ inline int reconfigure_flush_callback(void *p_viddec_obj, uint32_t flush_mode,
 
   uint8_t *pframe = nullptr;
   int64_t pts;
+  reconfig_dump_file_struct *p_dump_file_struct =
+      static_cast<reconfig_dump_file_struct *>(p_user_struct);
   while ((pframe = viddec->GetFrame(&pts))) {
+    // Every pending frame must be released before the reconfigure, but only
+    // those within the -f limit are output and counted.
+    if (p_dump_file_struct->frames_left == 0) {
+      viddec->ReleaseFrame(pts, true);
+      continue;
+    }
+    p_dump_file_struct->frames_left--;
     if (flush_mode != RECONFIG_FLUSH_MODE_NONE) {
-      reconfig_dump_file_struct *p_dump_file_struct =
-          static_cast<reconfig_dump_file_struct *>(p_user_struct);
       if (flush_mode &
           reconfigure_flush_mode::RECONFIG_FLUSH_MODE_DUMP_TO_FILE) {
         if (p_dump_file_struct->b_dump_frames_to_file) {
