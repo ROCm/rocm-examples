@@ -61,7 +61,7 @@ $(EXAMPLE): main.cpp client.cpp $(COMMON_INCLUDE_DIR)/rocprofiler_utils.hpp
 	$(COMPILER) $(ICXXFLAGS) $(ICPPFLAGS) $(ILDFLAGS) -o $@ $^ $(ILDLIBS)
 
 test: $(EXAMPLE)
-	./$(EXAMPLE) $(TEST_ARGS)
+	ROCPROFILER_TRACE_DECODER_LIB_PATH=$(ROCM_PATH)/lib ./$(EXAMPLE) $(TEST_ARGS)
 
 clean:
 	$(RM) $(EXAMPLE)
