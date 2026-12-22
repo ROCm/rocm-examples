@@ -61,6 +61,8 @@ Only a subset of the examples support building via Make. Some examples depend on
 
 The configure script writes a `config.mk` file that each Makefile includes to check for required dependencies. To rebuild after installing new libraries, re-run `./configure.sh` and then `make clean && make`.
 
+Set `HIP_ARCHITECTURES` to target specific HIP device architectures, e.g. `make HIP_ARCHITECTURES="gfx908;gfx1030"`. It defaults to `native`, which targets the GPUs present on the build machine — the Make counterpart of CMake's `CMAKE_HIP_ARCHITECTURES`.
+
 `make test` from the repo root cascades through every leaf Makefile and runs each example binary as a smoke test. A leaf can declare its test invocation via the `TEST_ARGS` variable (e.g. `TEST_ARGS := graph4096.txt` in `HIP-Doc/Tutorials/Programming-Patterns/bfs/Makefile`); the default is no arguments. To override at runtime — for example to point a rocDecode test at custom video data — set `TEST_ARGS` on the command line or in the environment:
 
 ```sh
@@ -288,13 +290,11 @@ The following options are available when building with CMake.
       - [kmeans](https://github.com/ROCm/rocm-examples/tree/amd-staging/HIP-Doc/Tutorials/Programming-Patterns/kmeans): Shows how to distribute work between CPU and GPU.
       - [matrix_multiplication](https://github.com/ROCm/rocm-examples/tree/amd-staging/HIP-Doc/Tutorials/Programming-Patterns/matrix_multiplication): Demonstrates how to process grid-structured data using a matrix multiplication example.
 - [Dockerfiles](https://github.com/ROCm/rocm-examples/tree/amd-staging/Dockerfiles/) hosts Dockerfiles with ready-to-use environments for the various samples. See [Dockerfiles/README.md](https://github.com/ROCm/rocm-examples/tree/amd-staging/Dockerfiles/README.md) for details.
-- [Docs](https://github.com/ROCm/rocm-examples/tree/amd-staging/Docs/)
-  - [CONTRIBUTING.md](https://github.com/ROCm/rocm-examples/tree/amd-staging/Docs/CONTRIBUTING.md) contains information on how to contribute to the examples.
+- [CONTRIBUTING.md](https://github.com/ROCm/rocm-examples/tree/amd-staging/CONTRIBUTING.md) contains information on how to contribute to the examples.
 - [Libraries](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/)
   - [Composable Kernel](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/)
     - [Attention](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/attention): Examples focusing on attention operations.
       - [fmha](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/attention/fmha): Shows how to perform forward and backward passes of the fused multi-head attention operation.
-      - [fmha_fwd_v3](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/attention/fmha_fwd_v3): Demonstrates the forward pass of fused multi-head attention with variable-length sequence support.
       - [topk_softmax](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/attention/topk_softmax): Demonstrates a topk-softmax kernel.
     - [Basic](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/basic): Basic examples intended as introduction to Composable Kernel.
       - [batched_transpose](https://github.com/ROCm/rocm-examples/tree/amd-staging/Libraries/ComposableKernel/basic/batched_transpose): Shows how to perform a batched tensor transpose.

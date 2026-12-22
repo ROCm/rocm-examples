@@ -18,7 +18,7 @@ For more information on HIP programming, please refer to the
 
 1. A graph is loaded from a text file containing node and edge information.
 2. Host memory is allocated for node structures, edge lists, and traversal state.
-3. The source node (node 0) is marked as the starting point.
+3. The source node specified in the input file is marked as the starting point.
 4. Device memory is allocated for all graph data structures.
 5. Graph data is copied from host to device memory.
 6. The BFS kernel is launched iteratively until no more nodes can be visited:
