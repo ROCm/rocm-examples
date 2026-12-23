@@ -84,7 +84,7 @@ With `lag:8` nearly every frame differs. The last few frames match, because they
                                -expect_mismatch <succeed only if the -md5_check digest does NOT match; for control runs [optional]>
 ```
 
-## Demonstrated API Calls
+## Demonstrated API calls
 
 ### rocDecode APIs
 
