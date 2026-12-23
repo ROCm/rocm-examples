@@ -1,8 +1,8 @@
-# rocDecode Asynchronous Decode
+# rocDecode asynchronous decode
 
 ## Description
 
-This example decodes a video stream with a producer thread and a consumer thread, and exists to compare ways of handing decoded frames from the decoder's display callback to another thread. The producer (the main thread) demuxes the stream with the FFMPEG demuxer, parses it, and submits pictures to the decoder; its display callback hands each decoded frame to the consumer through a bounded queue. The consumer hashes the frames in display order. The example uses the rocDecode parser and decoder APIs directly rather than the `RocVideoDecoder` utility class, because the designs under test differ exactly in the display callback that the utility hides.
+This example decodes a video stream with a producer thread and a consumer thread, and exists to compare ways of passing decoded frames from the decoder's display callback to another thread. The producer (the main thread) demuxes the stream with the FFmpeg demuxer, parses it, and submits pictures to the decoder; its display callback hands each decoded frame to the consumer through a bounded queue. The consumer hashes the frames in display order. The example uses the rocDecode parser and decoder APIs directly rather than the `RocVideoDecoder` utility class, because the designs under test differ exactly in the display callback that the utility hides.
 
 How a frame is handed over is set by the display policy:
 
@@ -11,10 +11,10 @@ How a frame is handed over is set by the display policy:
 
 The consumer workload sets how long each frame is held before it is hashed. `lag:<L>` handles frame n only after frame n+L has been displayed, which holds frames for a fixed number of pictures; `hold:<min>-<max>` waits a random time instead.
 
-## Application Flow
+## Application flow
 
 1. Parse command-line arguments for the input file, device ID, display policy, consumer workload, queue depth and MD5 options.
-2. Open the input file with the FFMPEG demuxer and check that the GPU supports the stream's codec; exit with the skip code 77 if it does not.
+2. Open the input file with the FFmpeg demuxer and check that the GPU supports the stream's codec; exit with the skip code 77 if it does not.
 3. Create the rocDecode video parser with the sequence, decode and display callbacks.
 4. Start the consumer thread.
 5. Producer loop: demux a packet and pass it to `rocDecParseVideoData`:
@@ -99,7 +99,7 @@ With `lag:8` nearly every frame differs. The last few frames match, because they
 - `rocDecDestroyDecoder`
 - `rocDecGetErrorName`
 
-### HIP Runtime APIs
+### HIP runtime APIs
 
 - `hipSetDevice`
 - `hipStreamCreate`
@@ -111,7 +111,7 @@ With `lag:8` nearly every frame differs. The last few frames match, because they
 - `hipMemcpyAsync`
 - `hipGetErrorName`
 
-### FFMPEG APIs
+### FFmpeg APIs
 
 - `avformat_open_input`
 - `avformat_find_stream_info`
@@ -120,14 +120,14 @@ With `lag:8` nearly every frame differs. The last few frames match, because they
 - `av_packet_unref`
 - `avformat_close_input`
 
-### C++ Standard Library (Threading)
+### C++ standard library (threading)
 
 - `std::thread`
 - `std::mutex`
 - `std::condition_variable`
 - `std::deque`
 
-### Data Types and Enums
+### Data types and enums
 
 - `RocdecVideoParser`
 - `RocdecParserParams`
