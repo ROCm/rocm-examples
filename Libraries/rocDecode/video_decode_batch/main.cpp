@@ -27,15 +27,18 @@ THE SOFTWARE.
 #include <functional>
 #include <iomanip>
 #include <iostream>
-#include <libgen.h>
 #include <mutex>
 #include <queue>
 #include <string>
-#include <sys/stat.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#ifndef _WIN32
+#include <libgen.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
 #include <filesystem>
 #else
 #include <experimental/filesystem>
@@ -130,6 +133,9 @@ void DecProc(RocVideoDecoder *p_dec, VideoDemuxer *demuxer, int *pn_frame,
   int64_t pts = 0;
   double total_dec_time = 0.0;
   OutputSurfaceInfo *surf_info;
+  // The decoder is reused across files, and its flushed-frame count covers its
+  // whole lifetime.
+  const int flushed_before = p_dec->GetNumOfFlushedFrames();
   auto start_time = std::chrono::high_resolution_clock::now();
   do {
     demuxer->Demux(&p_video, &n_video_bytes, &pts);
@@ -150,7 +156,7 @@ void DecProc(RocVideoDecoder *p_dec, VideoDemuxer *demuxer, int *pn_frame,
       }
     }
   } while (n_video_bytes);
-  n_frame += p_dec->GetNumOfFlushedFrames();
+  n_frame += p_dec->GetNumOfFlushedFrames() - flushed_before;
 
   auto end_time = std::chrono::high_resolution_clock::now();
   auto time_per_decode =
@@ -205,7 +211,8 @@ int main(int argc, char **argv) {
 
   bool b_dump_output_frames = !output_folder_path.empty();
   if (b_dump_output_frames) {
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
     if (std::filesystem::is_directory(output_folder_path)) {
       std::filesystem::remove_all(output_folder_path);
     }
@@ -225,14 +232,15 @@ int main(int argc, char **argv) {
   std::vector<std::string> input_file_paths, input_file_names;
 
   try {
-#if __cplusplus >= 201703L && __has_include(<filesystem>)
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                          \
+    (__cplusplus >= 201703L && __has_include(<filesystem>))
     for (const auto &entry :
          std::filesystem::directory_iterator(input_folder_path)) {
 #else
     for (const auto &entry :
          std::experimental::filesystem::directory_iterator(input_folder_path)) {
 #endif
-      input_file_paths.push_back(entry.path());
+      input_file_paths.push_back(entry.path().string());
     }
     if (input_file_paths.empty()) {
       std::cerr << "Error: No input files found in " << input_folder_path
@@ -290,10 +298,10 @@ int main(int argc, char **argv) {
 
     // Step 1: check the decode capability of every GPU device the decoder
     // threads use for each input file. Query rocDecGetDecoderCaps directly
-    // instead of using RocVideoDecoder::CodecSupported, which reports a failed
-    // query the same way as an unsupported codec. A codec the GPU's video
-    // decoder lacks (e.g. AV1 on gfx90a) only removes that file from the batch;
-    // a failed query is an error.
+    // instead of using RocVideoDecoder::CodecSupported, which throws on a
+    // failed query, so each failure can be reported with its status. A codec
+    // the GPU's video decoder lacks (e.g. AV1 on gfx90a) only removes that
+    // file from the batch; a failed query is an error.
     std::vector<int> dec_device_ids;
     int max_threads =
         std::min(n_thread, static_cast<int>(input_file_paths.size()));
@@ -309,7 +317,7 @@ int main(int argc, char **argv) {
       std::unique_ptr<VideoDemuxer> demuxer(
           new VideoDemuxer(input_file_path.c_str()));
       std::string input_file_name =
-          input_file_path.substr(input_file_path.find_last_of('/') + 1);
+          input_file_path.substr(input_file_path.find_last_of("/\\") + 1);
       // VideoDemuxer doesn't throw when it can't open the file or find a video
       // stream; it leaves the bit depth at 0 and the codec ID unset.
       if (demuxer->GetBitDepth() == 0) {
