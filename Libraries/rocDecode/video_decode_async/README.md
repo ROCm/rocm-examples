@@ -25,7 +25,7 @@ The consumer workload sets how long each frame is held before it is hashed. `lag
 7. Drain the queue, join the consumer, destroy the parser and decoder and free the buffer pool.
 8. Print the frame counts, the decode and end-to-end FPS and the time the producer spent in the display callback. With `-md5_check`, compare the digest to the reference and set the exit code accordingly (`-expect_mismatch` inverts it).
 
-## Key APIs and Concepts
+## Key APIs and concepts
 
 - **Producer-consumer queue**: a `std::deque` guarded by a mutex and a condition variable carries frames from the display callback to the consumer. The queue depth bounds how far the producer can run ahead; a full queue applies back-pressure to the decoder.
 - **Display policies**: `sync-copy` copies the mapped frame into a pool buffer with `hipMemcpy2DAsync` and waits on the producer's stream before queuing it; `no-copy` queues the surface pointers themselves. The decoder owns the surfaces, so only `sync-copy` is correct; `no-copy` is kept as the control that demonstrates the corruption a test must catch.
