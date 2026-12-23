@@ -53,4 +53,4 @@ For more detailed build instructions refer to the top level [README.md](../READM
 
 #### CMake
 
-All examples in the `HIP-Basic` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../README.md#cmake-2).
+All examples in the `HIP-Basic` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../README.md#cmake-1).
