@@ -41,6 +41,21 @@ namespace {
 /// frequency, is `4.148808e6 * dm * (1/f^2 - 1/f_ref^2)` milliseconds.
 constexpr float dispersion_constant = 4.148808e6f;
 
+/// \brief Converts a delay in samples into an integer sample offset.
+///
+/// A channel whose delay moves it completely outside the time axis contributes
+/// no samples to the output. Reporting such a delay as \p n_time makes the
+/// usual bounds check reject every output position, and testing the range
+/// before the conversion keeps the float-to-int narrowing well defined for any
+/// time resolution or dispersion measure the command line accepts.
+__host__ __device__ inline int delay_in_samples(float delay, int n_time) {
+  if (!(delay > -static_cast<float>(n_time)) ||
+      !(delay < static_cast<float>(n_time))) {
+    return n_time;
+  }
+  return static_cast<int>(delay);
+}
+
 /// \brief Size of the dynamic spectrum and of the dispersion-measure grid.
 struct problem_size {
   int n_freq; ///< Number of frequency channels.
@@ -85,8 +100,7 @@ __global__ void dedisperse_kernel(const float *__restrict__ data,
     const float delay = dispersion_constant * current_dm *
                         (inv_freq_sq[freq_idx] - inv_ref_freq_sq) *
                         inv_time_reso;
-    const int offset = static_cast<int>(delay);
-    const int shifted = time_idx + offset;
+    const int shifted = time_idx + delay_in_samples(delay, size.n_time);
     if (shifted >= 0 && shifted < size.n_time) {
       sum += data[static_cast<size_t>(freq_idx) * size.n_time + shifted];
     }
@@ -105,8 +119,7 @@ void dedisperse_cpu(dedispersion_data const &input,
             dispersion_constant * input.dm[dm_idx] *
             (input.inv_freq_sq[freq_idx] - input.inv_ref_freq_sq) *
             input.inv_time_reso;
-        const int offset = static_cast<int>(delay);
-        const int shifted = time_idx + offset;
+        const int shifted = time_idx + delay_in_samples(delay, size.n_time);
         if (shifted >= 0 && shifted < size.n_time) {
           sum +=
               input.data[static_cast<size_t>(freq_idx) * size.n_time + shifted];
@@ -160,7 +173,7 @@ dedispersion_data generate_input(problem_size size, float time_reso,
     const float delay = dispersion_constant * planted_dm *
                         (input.inv_freq_sq[freq_idx] - input.inv_ref_freq_sq) *
                         input.inv_time_reso;
-    const int arrival = pulse_time + static_cast<int>(delay);
+    const int arrival = pulse_time + delay_in_samples(delay, size.n_time);
     if (arrival >= 0 && arrival < size.n_time) {
       input.data[static_cast<size_t>(freq_idx) * size.n_time + arrival] += 1.0f;
     }
@@ -303,13 +316,33 @@ int main(int argc, char **argv) {
     max_error = std::max(max_error, std::abs(actual[index] - expected[index]));
   }
 
-  // The operator reads every channel once per dispersion measure, so the
-  // arithmetic intensity is below one element per byte: report the effective
-  // read bandwidth next to the throughput.
-  const size_t read_bytes = static_cast<size_t>(size.n_dm) * size.n_freq *
-                            size.n_time * sizeof(float);
-  double const elements = static_cast<double>(read_bytes / sizeof(float)) +
-                          static_cast<double>(n_output);
+  // The kernel skips the channels whose shift moves them outside the time
+  // axis, so it reads fewer samples than the nominal size of the dynamic
+  // spectrum. Count the samples that are actually read, per trial dispersion
+  // measure and channel, to report the real bandwidth.
+  const size_t nominal_reads =
+      static_cast<size_t>(size.n_dm) * size.n_freq * size.n_time;
+  size_t valid_reads = 0;
+  for (int dm_idx = 0; dm_idx < size.n_dm; ++dm_idx) {
+    for (int freq_idx = 0; freq_idx < size.n_freq; ++freq_idx) {
+      const float delay =
+          dispersion_constant * input.dm[dm_idx] *
+          (input.inv_freq_sq[freq_idx] - input.inv_ref_freq_sq) *
+          input.inv_time_reso;
+      const int valid =
+          size.n_time - std::abs(delay_in_samples(delay, size.n_time));
+      if (valid > 0) {
+        valid_reads += static_cast<size_t>(valid);
+      }
+    }
+  }
+
+  // The operator reads each in-range channel once per dispersion measure, so
+  // the arithmetic intensity is below one element per byte: report the
+  // effective read bandwidth next to the throughput.
+  const size_t read_bytes = valid_reads * sizeof(float);
+  double const elements =
+      static_cast<double>(valid_reads) + static_cast<double>(n_output);
   double const microseconds = best_time * 1000.0;
 
   std::cout << "Dedispersing " << size.n_dm << " DMs over a " << size.n_freq
@@ -317,9 +350,11 @@ int main(int argc, char **argv) {
   std::cout << "  kernel time:   " << best_time << " ms\n";
   std::cout << "  throughput:    " << elements / microseconds / 1e3
             << " Gelem/s\n";
-  std::cout << "  read bandwidth "
-            << (read_bytes + dedispersed_bytes) / (best_time * 1e-3) / 1e9
-            << " GB/s\n";
+  std::cout << "  read bandwidth " << read_bytes / (best_time * 1e-3) / 1e9
+            << " GB/s (" << valid_reads << " of " << nominal_reads
+            << " samples in range)\n";
+  std::cout << "  write bandwidth "
+            << dedispersed_bytes / (best_time * 1e-3) / 1e9 << " GB/s\n";
   std::cout << "  max error:     " << max_error
             << " (compared to the single-threaded reference)\n";
 
