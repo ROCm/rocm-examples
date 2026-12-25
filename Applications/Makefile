@@ -23,6 +23,7 @@
 EXAMPLES := \
   bitonic_sort \
   convolution \
+  dedispersion \
   fdtd \
   floyd_warshall \
   histogram \
