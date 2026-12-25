@@ -207,7 +207,7 @@ bool read_argument(int argc, char **argv, int &index, float &destination) {
     return false;
   }
   destination = std::strtof(argv[++index], nullptr);
-  return destination > 0.0f;
+  return std::isfinite(destination) && destination > 0.0f;
 }
 
 } // namespace
@@ -246,6 +246,16 @@ int main(int argc, char **argv) {
       print_usage(argv[0]);
       return EXIT_FAILURE;
     }
+  }
+
+  // A time resolution so small that its reciprocal overflows would turn the
+  // reference channel's zero delay into 0 * infinity = NaN, so every trial
+  // would sum to zero and both implementations would agree on that nonsense.
+  // Reject it instead of reporting a vacuous match.
+  if (!std::isfinite(1.0f / time_reso)) {
+    std::cerr << "Invalid value for --time-reso: its reciprocal is not "
+                 "representable in float\n";
+    return EXIT_FAILURE;
   }
 
   constexpr float planted_dm = 100.0f;
