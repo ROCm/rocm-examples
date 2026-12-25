@@ -24,7 +24,7 @@ The examples in this subdirectory showcase the functionality of the HIP runtime.
 
 ### Linux
 
-Make sure that the dependencies are installed, or use one of the [provided Dockerfiles](../../Dockerfiles/) to build and run the examples in a containerized environment.
+Make sure that the dependencies are installed, or use one of the [provided Dockerfiles](../Dockerfiles/) to build and run the examples in a containerized environment.
 
 #### Using CMake
 
@@ -47,10 +47,10 @@ Not all HIP runtime examples support building on Windows. See the README file in
 
 #### Visual Studio
 
-Visual Studio solution files are available for the individual examples. To build all supported HIP runtime examples open the top level solution file [ROCm-Examples-VS2019.sln](../../ROCm-Examples-VS2019.sln) and filter for HIP-Basic.
+Visual Studio solution files are available for the individual examples. To build all supported HIP runtime examples open the top level solution file [ROCm-Examples-VS2019.sln](../ROCm-Examples-VS2019.sln) and filter for HIP-Basic.
 
-For more detailed build instructions refer to the top level [README.md](../../README.md#visual-studio).
+For more detailed build instructions refer to the top level [README.md](../README.md#visual-studio).
 
 #### CMake
 
-All examples in the `HIP-Basic` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../../README.md#cmake-2).
+All examples in the `HIP-Basic` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../README.md#cmake-1).

@@ -24,7 +24,7 @@ The examples in this subdirectory showcase several GPU-implementations of financ
 
 ### Linux
 
-Make sure that the dependencies are installed, or use one of the [provided Dockerfiles](../../Dockerfiles/) to build and run the examples in a containerized environment.
+Make sure that the dependencies are installed, or use one of the [provided Dockerfiles](../Dockerfiles/) to build and run the examples in a containerized environment.
 
 #### Using CMake
 
@@ -45,10 +45,10 @@ All examples can be built by a single invocation to Make or be built independent
 
 #### Visual Studio
 
-Visual Studio solution files are available for the individual examples. To build all supported HIP runtime examples open the top level solution file [ROCm-Examples-VS2019.sln](../../ROCm-Examples-VS2019.sln) and filter for Applications.
+Visual Studio solution files are available for the individual examples. To build all supported HIP runtime examples open the top level solution file [ROCm-Examples-VS2019.sln](../ROCm-Examples-VS2019.sln) and filter for Applications.
 
-For more detailed build instructions refer to the top level [README.md](../../README.md#visual-studio).
+For more detailed build instructions refer to the top level [README.md](../README.md#visual-studio).
 
 #### CMake
 
-All examples in the `Applications` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../../README.md#cmake-2).
+All examples in the `Applications` subdirectory can either be built by a single CMake project or be built independently. For build instructions refer to the top-level [README.md](../README.md#cmake-1).
