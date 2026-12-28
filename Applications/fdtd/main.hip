@@ -576,7 +576,7 @@ __global__ void updateEz_kernel(FDTD_Setup setup, Medium_Params medium,
 
   const unsigned int idx = get_index(setup, x, y, z);
 
-  const float dx = setup.dx, dy = setup.dz, dt = setup.dt;
+  const float dx = setup.dx, dy = setup.dy, dt = setup.dt;
 
   unsigned int ix, iy;
 
