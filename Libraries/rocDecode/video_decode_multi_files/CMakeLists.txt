@@ -38,16 +38,15 @@ select_hip_platform()
 verify_hip_platform(PLATFORMS "amd")
 
 detect_system_platform()
-if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
-    message(STATUS "rocDecode examples are only available on Linux")
-    return()
-endif()
 
 include("../../../cmake/ROCmPath.cmake")
 
 find_package(HIP REQUIRED)
 find_package(rocdecode REQUIRED)
-find_package(rocprofiler-register REQUIRED)
+# rocprofiler-register is a Linux-only dependency of librocdecode.
+if(NOT ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
+    find_package(rocprofiler-register REQUIRED)
+endif()
 find_package(FFmpeg REQUIRED)
 
 # rocDecode ships its shared utility sources under ${ROCM_PATH}/share/rocdecode/utils (tarball)
@@ -68,9 +67,16 @@ target_link_libraries(${example_name}
     PRIVATE
     hip::host
     rocdecode::rocdecode
-    rocprofiler-register::rocprofiler-register
     ${FFMPEG_LIBRARIES}
 )
+
+if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
+    # NOMINMAX keeps <windows.h> from defining min/max macros that break std::min and std::max;
+    # _CRT_SECURE_NO_WARNINGS silences the CRT deprecation warnings for sscanf and friends.
+    target_compile_definitions(${example_name} PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+else()
+    target_link_libraries(${example_name} PRIVATE rocprofiler-register::rocprofiler-register)
+endif()
 
 target_include_directories(
     ${example_name}

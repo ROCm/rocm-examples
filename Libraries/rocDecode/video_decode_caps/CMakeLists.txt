@@ -36,10 +36,6 @@ select_hip_platform()
 verify_hip_platform(PLATFORMS "amd")
 
 detect_system_platform()
-if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
-    message(STATUS "rocDecode examples are only available on Linux")
-    return()
-endif()
 
 include("../../../cmake/ROCmPath.cmake")
 
@@ -49,6 +45,12 @@ find_package(rocdecode REQUIRED)
 add_executable(${example_name} main.cpp)
 
 target_link_libraries(${example_name} PRIVATE hip::host rocdecode::rocdecode)
+
+if(ROCM_EXAMPLES_SYSTEM_PLATFORM STREQUAL "Windows")
+    # NOMINMAX keeps <windows.h> from defining min/max macros that break std::min and std::max;
+    # _CRT_SECURE_NO_WARNINGS silences the CRT deprecation warnings for sscanf and friends.
+    target_compile_definitions(${example_name} PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
 
 target_include_directories(
     ${example_name}
